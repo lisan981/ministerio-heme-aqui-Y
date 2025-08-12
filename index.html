@@ -1,0 +1,686 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Plus, Trash2, LayoutDashboard, Calculator, Wallet, BarChart2, ListTodo, TrendingUp, TrendingDown, Printer, X } from 'lucide-react';
+
+// Lista de productos predefinidos para la lista desplegable
+const prefilledProducts = [
+    'Te Paris',
+    'Galletas',
+    'Cereales',
+    'Arroz 3/4',
+    'Fideo Famosa',
+    'Azúcar blanca',
+    'Arina Pampa blanca',
+    'Lavandina',
+    'Jaboncillo',
+    'Ace brillo',
+    'Mantequilla',
+    'Mermelada',
+    'Sal',
+    'Sardina',
+    'Picadillo',
+    'Shampoo',
+    'Harry el limonero',
+    'Salsa soja',
+    'Vinagre',
+    'Doña gusta',
+];
+
+// Componente principal de la aplicación
+const App = () => {
+    // Estado para el inventario de productos
+    const [products, setProducts] = useState([]);
+    // Estado para el inventario de materiales
+    const [materials, setMaterials] = useState([]);
+    // Estado para las deudas pendientes por cobrar
+    const [debts, setDebts] = useState([]);
+    // Estado para el efectivo disponible
+    const [cash, setCash] = useState(0);
+    // Nuevo estado para el capital inicial
+    const [initialCapital, setInitialCapital] = useState('0');
+    // Estado para mostrar/ocultar el modal de reporte
+    const [showReportModal, setShowReportModal] = useState(false);
+
+    // Estado para los totales calculados
+    const [totals, setTotals] = useState({
+        totalProductsValue: 0,
+        totalMaterialsValue: 0,
+        totalDebts: 0,
+        finalMonetaryTotal: 0,
+        profitOrLoss: 0,
+    });
+
+    // Hooks de estado para los formularios de entrada, ahora con valores como strings para mejor manejo de decimales y el cero
+    const [newProduct, setNewProduct] = useState({ name: '', quantity: '0', cost: '0' });
+    const [newMaterial, setNewMaterial] = useState({ name: '', quantity: '0', cost: '0' });
+    const [newDebt, setNewDebt] = useState({ debtor: '', concept: '', amount: '0', dueDate: '' });
+
+    // Hook para recalcular los totales cada vez que los datos cambian
+    useEffect(() => {
+        const initialCapitalAsNumber = parseFloat(initialCapital) || 0;
+        
+        // Calcular el valor total del inventario de productos
+        const totalProductsValue = products.reduce((sum, item) => sum + (item.quantity * item.cost), 0);
+        
+        // Calcular el valor total del inventario de materiales
+        const totalMaterialsValue = materials.reduce((sum, item) => sum + (item.quantity * item.cost), 0);
+
+        // Calcular el monto total de las deudas por cobrar
+        const totalDebts = debts.reduce((sum, item) => sum + item.amount, 0);
+
+        // Calcular el monto monetario total final: ahora sumamos las deudas por cobrar
+        const finalMonetaryTotal = (totalProductsValue + totalMaterialsValue + cash) + totalDebts;
+
+        // Calcular la ganancia o pérdida
+        const profitOrLoss = finalMonetaryTotal - initialCapitalAsNumber;
+
+        // Actualizar el estado de los totales
+        setTotals({
+            totalProductsValue,
+            totalMaterialsValue,
+            totalDebts,
+            finalMonetaryTotal,
+            profitOrLoss,
+        });
+    }, [products, materials, debts, cash, initialCapital]); // Dependencias del efecto
+
+    // Maneja la adición de un nuevo producto
+    const handleAddProduct = () => {
+        const quantityAsNumber = parseFloat(newProduct.quantity) || 0;
+        const costAsNumber = parseFloat(newProduct.cost) || 0;
+        if (newProduct.name && quantityAsNumber > 0 && costAsNumber > 0) {
+            setProducts([...products, { ...newProduct, quantity: quantityAsNumber, cost: costAsNumber, id: Date.now() }]);
+            setNewProduct({ name: '', quantity: '0', cost: '0' });
+        }
+    };
+
+    // Maneja la adición de un nuevo material
+    const handleAddMaterial = () => {
+        const quantityAsNumber = parseFloat(newMaterial.quantity) || 0;
+        const costAsNumber = parseFloat(newMaterial.cost) || 0;
+        if (newMaterial.name && quantityAsNumber > 0 && costAsNumber > 0) {
+            setMaterials([...materials, { ...newMaterial, quantity: quantityAsNumber, cost: costAsNumber, id: Date.now() }]);
+            setNewMaterial({ name: '', quantity: '0', cost: '0' });
+        }
+    };
+
+    // Maneja la adición de una nueva deuda por cobrar
+    const handleAddDebt = () => {
+        const amountAsNumber = parseFloat(newDebt.amount) || 0;
+        if (newDebt.debtor && newDebt.concept && amountAsNumber > 0) {
+            setDebts([...debts, { ...newDebt, amount: amountAsNumber, id: Date.now() }]);
+            setNewDebt({ debtor: '', concept: '', amount: '0', dueDate: '' });
+        }
+    };
+
+    // Elimina un item del inventario (productos o materiales)
+    const handleDeleteItem = (list, setList, id) => {
+        setList(list.filter(item => item.id !== id));
+    };
+
+    // Renderiza el componente de formulario para los inventarios
+    const renderInventoryForm = (item, setItem, addItem, title) => {
+        const isProductForm = title.includes('Productos');
+
+        return (
+            <div className="p-4 bg-white rounded-lg shadow-md print:hidden">
+                <h3 className="text-xl font-semibold mb-4 text-gray-700">{title}</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    {isProductForm ? (
+                        <>
+                            {/* Input para el nombre del producto con lista desplegable */}
+                            <input
+                                type="text"
+                                placeholder="Nombre (o elige de la lista)"
+                                value={item.name}
+                                onChange={(e) => setItem({ ...item, name: e.target.value })}
+                                list="product-list"
+                                className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                            />
+                            <datalist id="product-list">
+                                {prefilledProducts.map((p, index) => (
+                                    <option key={index} value={p} />
+                                ))}
+                            </datalist>
+                        </>
+                    ) : (
+                        <input
+                            type="text"
+                            placeholder="Nombre"
+                            value={item.name}
+                            onChange={(e) => setItem({ ...item, name: e.target.value })}
+                            className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                        />
+                    )}
+
+                    {/*
+                     * Input para la cantidad. Ahora el valor es un string para manejar el 0 y decimales.
+                     * El valor se borra al enfocar si es '0'.
+                     * Se vuelve a '0' si se desenfoca y está vacío.
+                     */}
+                    <input
+                        type="text"
+                        placeholder="Cantidad"
+                        value={item.quantity}
+                        onChange={(e) => setItem({ ...item, quantity: e.target.value })}
+                        onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
+                        onBlur={(e) => { if (e.target.value === '') e.target.value = '0'; }}
+                        className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                    />
+
+                    {/*
+                     * Input para el costo. Ahora el valor es un string para manejar el 0 y decimales.
+                     * El valor se borra al enfocar si es '0'.
+                     * Se vuelve a '0' si se desenfoca y está vacío.
+                     */}
+                    <input
+                        type="text"
+                        placeholder="Costo por unidad (Bs)"
+                        value={item.cost}
+                        onChange={(e) => setItem({ ...item, cost: e.target.value })}
+                        onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
+                        onBlur={(e) => { if (e.target.value === '') e.target.value = '0'; }}
+                        className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                    />
+                </div>
+                <button
+                    onClick={addItem}
+                    className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center space-x-2"
+                >
+                    <Plus size={20} />
+                    <span>Agregar {title.includes('Productos') ? 'Producto' : 'Material'}</span>
+                </button>
+            </div>
+        );
+    };
+
+    // Renderiza el componente de la tabla de inventario
+    const renderInventoryTable = (list, showActions = true) => (
+        <div className="bg-white rounded-lg shadow-md mt-4 overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                    <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Costo/Unidad</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Valor Total</th>
+                        {showActions && (
+                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acción</th>
+                        )}
+                    </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                    {list.map(item => (
+                        <tr key={item.id} className="hover:bg-gray-50 transition duration-200">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.name}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.quantity}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {item.cost.toFixed(2)}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {(item.quantity * item.cost).toFixed(2)}</td>
+                            {showActions && (
+                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                    <button
+                                        onClick={() => handleDeleteItem(list, setProducts, item.id)} // Lógica de eliminación corregida
+                                        className="text-red-600 hover:text-red-900 transition duration-200"
+                                    >
+                                        <Trash2 size={18} />
+                                    </button>
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+
+    // Renderiza el componente de formulario para deudas por cobrar
+    const renderDebtForm = () => (
+        <div className="p-4 bg-white rounded-lg shadow-md print:hidden">
+            <h3 className="text-xl font-semibold mb-4 text-gray-700">Deudas Pendientes por Cobrar</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                <input
+                    type="text"
+                    placeholder="Deudor"
+                    value={newDebt.debtor}
+                    onChange={(e) => setNewDebt({ ...newDebt, debtor: e.target.value })}
+                    className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                />
+                <input
+                    type="text"
+                    placeholder="Concepto"
+                    value={newDebt.concept}
+                    onChange={(e) => setNewDebt({ ...newDebt, concept: e.target.value })}
+                    className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                />
+                {/* Input para el monto de la deuda, con manejo de decimales y cero en el foco */}
+                <input
+                    type="text"
+                    placeholder="Monto (Bs)"
+                    value={newDebt.amount}
+                    onChange={(e) => setNewDebt({ ...newDebt, amount: e.target.value })}
+                    onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
+                    onBlur={(e) => { if (e.target.value === '') e.target.value = '0'; }}
+                    className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                />
+                <input
+                    type="date"
+                    value={newDebt.dueDate}
+                    onChange={(e) => setNewDebt({ ...newDebt, dueDate: e.target.value })}
+                    className="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200"
+                />
+            </div>
+            <button
+                onClick={handleAddDebt}
+                className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition duration-200 flex items-center justify-center space-x-2"
+            >
+                <Plus size={20} />
+                <span>Agregar Deuda</span>
+            </button>
+        </div>
+    );
+
+    // Renderiza la tabla de deudas por cobrar
+    const renderDebtTable = (list, setList, showActions = true) => (
+        <div className="bg-white rounded-lg shadow-md mt-4 overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                    <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deudor</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Concepto</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vencimiento</th>
+                        {showActions && (
+                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acción</th>
+                        )}
+                    </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                    {list.map(item => (
+                        <tr key={item.id} className="hover:bg-gray-50 transition duration-200">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.debtor}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.concept}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {item.amount.toFixed(2)}</td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.dueDate}</td>
+                            {showActions && (
+                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                    <button
+                                        onClick={() => handleDeleteItem(list, setDebts, item.id)} // Lógica de eliminación corregida
+                                        className="text-red-600 hover:text-red-900 transition duration-200"
+                                    >
+                                        <Trash2 size={18} />
+                                    </button>
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+    
+    // Componente de la tarjeta de resumen
+    const SummaryCard = ({ title, value, icon, color }) => (
+        <div className={`p-6 rounded-lg shadow-lg flex items-center space-x-4 transition duration-300 transform hover:scale-105 ${color}`}>
+            <div className="p-3 bg-white bg-opacity-20 rounded-full">
+                {icon}
+            </div>
+            <div>
+                <h4 className="text-sm font-medium text-white opacity-80">{title}</h4>
+                <p className="text-2xl font-bold text-white">Bs {value.toFixed(2)}</p>
+            </div>
+        </div>
+    );
+
+    const profitColor = totals.profitOrLoss >= 0 ? 'bg-gradient-to-r from-green-500 to-green-600' : 'bg-gradient-to-r from-red-500 to-red-600';
+    const profitIcon = totals.profitOrLoss >= 0 ? <TrendingUp size={24} className="text-white" /> : <TrendingDown size={24} className="text-white" />;
+    
+    // Función para manejar la impresión del reporte
+    const handlePrint = () => {
+        window.print();
+    };
+
+    return (
+        <div className="min-h-screen bg-gray-100 font-sans text-gray-800 p-4 sm:p-8">
+            <style>
+                {`
+                @media print {
+                    .print\\:hidden, .no-print {
+                        display: none !important;
+                    }
+                    .print\\:flex {
+                        display: flex !important;
+                    }
+                    body {
+                        font-family: 'Inter', sans-serif;
+                        background-color: #fff;
+                    }
+                    h1, h2, h3 {
+                        color: #000 !important;
+                    }
+                    .shadow-xl, .shadow-lg, .shadow-md {
+                        box-shadow: none !important;
+                    }
+                    .bg-white, .bg-gray-100, .bg-gray-50 {
+                        background-color: #fff !important;
+                    }
+                    .p-6, .p-4 {
+                        padding: 0 !important;
+                    }
+                    .m-6, .my-6 {
+                        margin: 0 !important;
+                    }
+                    .text-gray-800, .text-gray-700, .text-gray-600, .text-gray-500 {
+                        color: #000 !important;
+                    }
+                    .text-white {
+                        color: #000 !important;
+                    }
+                    .bg-opacity-20 {
+                        background-color: #eee !important;
+                    }
+                    .rounded-lg {
+                        border-radius: 0;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin-top: 1rem;
+                        margin-bottom: 2rem;
+                    }
+                    th, td {
+                        border: 1px solid #ccc;
+                        padding: 8px;
+                        text-align: left;
+                    }
+                    .report-section {
+                        margin-bottom: 2rem;
+                        page-break-inside: avoid;
+                    }
+                }
+                `}
+            </style>
+            
+            {/* Contenido principal de la aplicación */}
+            <div className="no-print">
+                <script src="https://cdn.tailwindcss.com"></script>
+                <h1 className="text-4xl sm:text-5xl font-bold text-center mb-10 text-gray-800">Gestión Financiera</h1>
+
+                {/* Sección de Resumen Financiero */}
+                <div className="mb-10 p-6 rounded-lg bg-white shadow-xl">
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-3xl font-bold text-gray-700 flex items-center space-x-3">
+                            <LayoutDashboard size={28} />
+                            <span>Resumen Financiero</span>
+                        </h2>
+                        <div className="flex items-center space-x-2">
+                            <span className="text-xl font-semibold text-gray-600">Efectivo:</span>
+                            <div className="flex items-center bg-gray-200 rounded-lg p-2">
+                                <span className="text-lg font-bold mr-1">Bs</span>
+                                <input
+                                    type="text"
+                                    value={cash}
+                                    onChange={(e) => setCash(parseFloat(e.target.value) || 0)}
+                                    onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
+                                    onBlur={(e) => { if (e.target.value === '') e.target.value = '0'; }}
+                                    className="w-24 bg-transparent text-lg font-bold focus:outline-none"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    {/* Botón para mostrar el reporte en un modal */}
+                    <button
+                        onClick={() => setShowReportModal(true)}
+                        className="w-full bg-gray-800 text-white py-3 px-4 rounded-lg hover:bg-gray-700 transition duration-200 flex items-center justify-center space-x-2 mb-6"
+                    >
+                        <Printer size={20} />
+                        <span>Imprimir Reporte</span>
+                    </button>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                        <SummaryCard
+                            title="Capital Inicial"
+                            value={parseFloat(initialCapital) || 0}
+                            icon={<Wallet size={24} className="text-white" />}
+                            color="bg-gradient-to-r from-purple-500 to-purple-600"
+                        />
+                        <SummaryCard
+                            title="Valor Total de Productos"
+                            value={totals.totalProductsValue}
+                            icon={<BarChart2 size={24} className="text-white" />}
+                            color="bg-gradient-to-r from-green-500 to-green-600"
+                        />
+                        <SummaryCard
+                            title="Valor Total de Materiales"
+                            value={totals.totalMaterialsValue}
+                            icon={<BarChart2 size={24} className="text-white" />}
+                            color="bg-gradient-to-r from-yellow-500 to-yellow-600"
+                        />
+                        <SummaryCard
+                            title="Total por Cobrar"
+                            value={totals.totalDebts}
+                            icon={<ListTodo size={24} className="text-white" />}
+                            color="bg-gradient-to-r from-blue-500 to-blue-600"
+                        />
+                        <SummaryCard
+                            title="Monto Monetario Total"
+                            value={totals.finalMonetaryTotal}
+                            icon={<Calculator size={24} className="text-white" />}
+                            color="bg-gradient-to-r from-blue-500 to-blue-600"
+                        />
+                        {/* Nueva tarjeta para Ganancia/Pérdida */}
+                        <div className="md:col-span-2 lg:col-span-5">
+                            <div className={`p-6 rounded-lg shadow-lg flex items-center justify-between space-x-4 transition duration-300 transform hover:scale-105 ${profitColor}`}>
+                                <div className="flex items-center space-x-4">
+                                    {profitIcon}
+                                    <div>
+                                        <h4 className="text-sm font-medium text-white opacity-80">Ganancia/Pérdida</h4>
+                                        <p className="text-2xl font-bold text-white">Bs {totals.profitOrLoss.toFixed(2)}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center space-x-2">
+                                    <span className="text-sm font-medium text-white opacity-80">Capital Inicial:</span>
+                                    <div className="flex items-center bg-white bg-opacity-20 rounded-lg p-2">
+                                        <span className="text-lg font-bold mr-1 text-white">Bs</span>
+                                        <input
+                                            type="text"
+                                            value={initialCapital}
+                                            onChange={(e) => setInitialCapital(e.target.value)}
+                                            onFocus={(e) => { if (e.target.value === '0') e.target.value = ''; }}
+                                            onBlur={(e) => { if (e.target.value === '') e.target.value = '0'; }}
+                                            className="w-24 bg-transparent text-lg font-bold focus:outline-none text-white"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Contenedor principal de las secciones */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* Sección de Inventario de Productos */}
+                    <div className="bg-white rounded-lg p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-700 mb-4">Inventario de Productos</h2>
+                        {renderInventoryForm(newProduct, setNewProduct, handleAddProduct, 'Inventario de Productos')}
+                        {products.length > 0 && renderInventoryTable(products, setProducts)}
+                    </div>
+
+                    {/* Sección de Inventario de Materiales */}
+                    <div className="bg-white rounded-lg p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-700 mb-4">Inventario de Materiales</h2>
+                        {renderInventoryForm(newMaterial, setNewMaterial, handleAddMaterial, 'Inventario de Materiales')}
+                        {materials.length > 0 && renderInventoryTable(materials, setMaterials)}
+                    </div>
+
+                    {/* Sección de Deudas por Cobrar */}
+                    <div className="lg:col-span-2 bg-white rounded-lg p-6 shadow-xl">
+                        <h2 className="text-2xl font-bold text-gray-700 mb-4">Deudas Pendientes por Cobrar</h2>
+                        {renderDebtForm()}
+                        {debts.length > 0 && renderDebtTable(debts, setDebts)}
+                    </div>
+                </div>
+            </div>
+
+            {/* Modal de Reporte */}
+            {showReportModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-50 no-print">
+                    <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 relative">
+                        <div className="flex justify-between items-center mb-6 border-b pb-4">
+                            <div>
+                                <h1 className="text-3xl font-bold text-gray-800">Reporte de Gestión Financiera</h1>
+                                <p className="text-sm text-gray-500 mt-1">Generado el: {new Date().toLocaleString()}</p>
+                            </div>
+                            <button onClick={() => setShowReportModal(false)} className="text-gray-500 hover:text-gray-800 transition duration-200">
+                                <X size={24} />
+                            </button>
+                        </div>
+
+                        {/* Sección de Resumen Financiero General */}
+                        <div className="report-section mb-8">
+                            <h2 className="text-2xl font-bold text-gray-700 mb-2">Resumen Financiero General</h2>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Un resumen conciso del estado financiero actual de tu negocio, comparado con el capital inicial.
+                            </p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="p-4 bg-gray-100 rounded-lg">
+                                    <h3 className="font-semibold text-gray-700">Capital Inicial</h3>
+                                    <p className="text-lg font-bold text-gray-800">Bs {parseFloat(initialCapital).toFixed(2)}</p>
+                                </div>
+                                <div className="p-4 bg-gray-100 rounded-lg">
+                                    <h3 className="font-semibold text-gray-700">Monto Monetario Total</h3>
+                                    <p className="text-lg font-bold text-gray-800">Bs {totals.finalMonetaryTotal.toFixed(2)}</p>
+                                </div>
+                                <div className={`p-4 rounded-lg md:col-span-2 ${totals.profitOrLoss >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                    <h3 className="font-semibold">Ganancia / Pérdida</h3>
+                                    <p className="text-lg font-bold flex items-center space-x-2">
+                                        {totals.profitOrLoss >= 0 ? <TrendingUp size={20} /> : <TrendingDown size={20} />}
+                                        <span>Bs {totals.profitOrLoss.toFixed(2)}</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Sección de Inventario de Productos */}
+                        <div className="report-section mb-8">
+                            <h2 className="text-2xl font-bold text-gray-700 mb-2">Inventario de Productos</h2>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Detalle de todos los productos en stock, con su cantidad, costo y valor total.
+                            </p>
+                            {products.length > 0 ? (
+                                <div className="bg-white rounded-lg shadow-md mt-4 overflow-x-auto">
+                                    <table className="min-w-full divide-y divide-gray-200">
+                                        <thead className="bg-gray-50">
+                                            <tr>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Costo/Unidad</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Valor Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="bg-white divide-y divide-gray-200">
+                                            {products.map(item => (
+                                                <tr key={item.id}>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.name}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.quantity}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {item.cost.toFixed(2)}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {(item.quantity * item.cost).toFixed(2)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="text-gray-500">No hay productos registrados.</p>
+                            )}
+                        </div>
+
+                        {/* Sección de Inventario de Materiales */}
+                        <div className="report-section mb-8">
+                            <h2 className="text-2xl font-bold text-gray-700 mb-2">Inventario de Materiales</h2>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Detalle de los materiales o insumos en stock, con su cantidad, costo y valor total.
+                            </p>
+                            {materials.length > 0 ? (
+                                <div className="bg-white rounded-lg shadow-md mt-4 overflow-x-auto">
+                                    <table className="min-w-full divide-y divide-gray-200">
+                                        <thead className="bg-gray-50">
+                                            <tr>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cantidad</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Costo/Unidad</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Valor Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="bg-white divide-y divide-gray-200">
+                                            {materials.map(item => (
+                                                <tr key={item.id}>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.name}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.quantity}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {item.cost.toFixed(2)}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {(item.quantity * item.cost).toFixed(2)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="text-gray-500">No hay materiales registrados.</p>
+                            )}
+                        </div>
+
+                        {/* Sección de Deudas por Cobrar */}
+                        <div className="report-section">
+                            <h2 className="text-2xl font-bold text-gray-700 mb-2">Deudas Pendientes por Cobrar</h2>
+                            <p className="text-sm text-gray-600 mb-4">
+                                Un registro de las personas que te deben dinero, incluyendo el concepto y la fecha de vencimiento.
+                            </p>
+                            {debts.length > 0 ? (
+                                <div className="bg-white rounded-lg shadow-md mt-4 overflow-x-auto">
+                                    <table className="min-w-full divide-y divide-gray-200">
+                                        <thead className="bg-gray-50">
+                                            <tr>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deudor</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Concepto</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vencimiento</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="bg-white divide-y divide-gray-200">
+                                            {debts.map(item => (
+                                                <tr key={item.id}>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.debtor}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.concept}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">Bs {item.amount.toFixed(2)}</td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.dueDate}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="text-gray-500">No hay deudas por cobrar registradas.</p>
+                            )}
+                        </div>
+
+                        <div className="mt-6 flex justify-end space-x-4 print:hidden">
+                            <button
+                                onClick={() => setShowReportModal(false)}
+                                className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition duration-200"
+                            >
+                                Cerrar
+                            </button>
+                            <button
+                                onClick={handlePrint}
+                                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-200 flex items-center space-x-2"
+                            >
+                                <Printer size={18} />
+                                <span>Imprimir</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default App;
